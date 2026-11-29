@@ -110,3 +110,7 @@ The response includes the estimated duration and the selected model alias:
 Use `GET /health` to confirm that the service and model file are available.
 Requests with missing or extra fields, unsupported transport/route values,
 `tiffins` above 150, or `wait_at_station_min` below 0 receive status 422.
+
+## Future Scope
+
+Future improvements include real-time delivery tracking, automated model retraining based on incoming delivery data, and integration with live weather and traffic information to improve prediction accuracy. The system can also be extended with a monitoring dashboard to visualize delivery performance, data drift, and model health over time.
