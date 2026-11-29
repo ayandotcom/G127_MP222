@@ -1,0 +1,67 @@
+group_id: G127
+problem_id: MP222
+
+paths:
+  train: data/raw/train.csv
+  later: data/raw/later.csv
+  holdout: data/raw/holdout_features.csv
+  model: models/model.joblib
+  findings: reports/findings.yaml
+  predictions: predictions/holdout_predictions.csv
+
+columns:
+  id: record_id
+  date: date
+  target: delivery_min
+  group: route_zone
+  numeric:
+    - distance_km
+    - tiffins
+    - handovers
+    - wait_at_station_min
+    - rider_age
+    - temp_c
+  categorical:
+    - transport
+    - route_zone
+
+cleaning:
+  # Found by src/tiffin/checks.py; the cleaning step undoes each one.
+  unit_fix:
+    column: distance_km
+    group_value: Old City
+    factor: 1000          # Old City typed metres, the rest typed km
+  target_typo_factor: 10  # an extra zero on a few delivery_min values
+
+training:
+  seed: 7
+  cv_folds: 5
+  # One MLflow run per setting below.
+  settings:
+    - run_name: linear_ridge_a1
+      kind: ridge
+      alpha: 1.0
+    - run_name: forest_300_depth10
+      kind: forest
+      n_estimators: 300
+      max_depth: 10
+    - run_name: boosting_400_lr005
+      kind: boosting
+      n_estimators: 400
+      learning_rate: 0.05
+      max_depth: 3
+    - run_name: boosting_800_lr002
+      kind: boosting
+      n_estimators: 800
+      learning_rate: 0.02
+      max_depth: 2
+
+mlflow:
+  tracking_uri: sqlite:///mlflow.db
+  experiment_name: mp222-tiffin-delivery
+  registered_model_name: mp222-delivery-model
+
+monitoring:
+  psi_bins: 10
+  first_part: 0.7               # v2 trains on this share of later.csv (by date)
+  min_mae_drop: 0.12            # promote v2 only if MAE is >= 12% lower

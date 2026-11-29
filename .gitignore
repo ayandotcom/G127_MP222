@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# MLflow model files: the marking tool reads only mlflow.db, which is committed
+mlruns/
+mlartifacts/
+
+# The CSVs are tracked by DVC, not git (holdout_features.csv is committed)
+/data/raw/train.csv
+/data/raw/later.csv
+
+# Course material from the zip, identical across groups: kept local only
+STUDENT_HANDBOOK.md
+PROBLEM.md
+GROUP.md
+/findings.yaml
