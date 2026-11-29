@@ -1,0 +1,53 @@
+group_id: G127
+problem_id: MP222
+data_issues:
+  leaking_column:
+    present: false
+    column: null
+  unit_mixup:
+    present: true
+    column: distance_km
+    group_value: Old City
+    factor: 1000
+  sentinel_value:
+    present: false
+    column: null
+    value: null
+    count: null
+  duplicate_rows:
+    present: true
+    count: 38
+  stuck_sensor:
+    present: false
+    column: null
+    start_date: null
+    end_date: null
+  target_typos:
+    present: true
+    count: 15
+  spelling_variants:
+    present: true
+    column: transport
+    true_levels: 3
+tracking:
+  experiment_name: mp222-tiffin-delivery
+  best_run_id: 833844d7a787472fa0715455e7fb8739
+  registered_model_name: mp222-delivery-model
+  champion_version: 2
+monitoring:
+  psi:
+    distance_km: 0.0129
+    tiffins: 6.64
+    handovers: 0.0036
+    wait_at_station_min: 0.018
+    rider_age: 0.0444
+    temp_c: 0.0442
+  most_drifted_feature: tiffins
+  mae_by_group:
+    Central: 5.85
+    Old City: 26.582
+    Suburb: 4.729
+  worst_served_group: Old City
+  mae_v1_on_check: 13.564
+  mae_v2_on_check: 8.48
+  decision: promote
