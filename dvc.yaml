@@ -1,0 +1,30 @@
+# One stage that reruns the whole pipeline (retrain.py) when its inputs change.
+#   dvc status   -> says whether data, code or params changed since the last run
+#   dvc repro    -> reruns retrain.py only if something changed
+#   dvc dag      -> shows the stage and what it depends on
+stages:
+  retrain:
+    cmd: python retrain.py
+    deps:
+      - data/raw/train.csv
+      - data/raw/later.csv
+      - data/raw/holdout_features.csv
+      - retrain.py
+      - src/tiffin
+    params:
+      - cleaning
+      - training
+      - monitoring
+      - mlflow
+    outs:
+      # These files stay in git, so DVC only checks them (cache: false).
+      - mlflow.db:
+          cache: false
+      - models/model.joblib:
+          cache: false
+      - predictions/holdout_predictions.csv:
+          cache: false
+      # The form is filled in place, so DVC must not delete it before the run.
+      - reports/findings.yaml:
+          cache: false
+          persist: true
