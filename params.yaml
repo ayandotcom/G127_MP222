@@ -64,4 +64,9 @@ mlflow:
 monitoring:
   psi_bins: 10
   first_part: 0.7               # v2 trains on this share of later.csv (by date)
+  # v2 tries each of these training.settings and keeps the lowest CV MAE on its own
+  # training rows; the last 30% of later.csv is only used for the v1 vs v2 comparison.
+  v2_candidates:
+    - linear_ridge_a1
+    - boosting_400_lr005
   min_mae_drop: 0.12            # promote v2 only if MAE is >= 12% lower

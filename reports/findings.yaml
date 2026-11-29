@@ -31,7 +31,7 @@ data_issues:
     true_levels: 3
 tracking:
   experiment_name: mp222-tiffin-delivery
-  best_run_id: 833844d7a787472fa0715455e7fb8739
+  best_run_id: cf607361437146029b7e445db2a5a470
   registered_model_name: mp222-delivery-model
   champion_version: 2
 monitoring:
@@ -49,5 +49,5 @@ monitoring:
     Suburb: 4.729
   worst_served_group: Old City
   mae_v1_on_check: 13.564
-  mae_v2_on_check: 8.48
+  mae_v2_on_check: 5.69
   decision: promote

@@ -45,7 +45,9 @@ batch of the Guwahati Dabba Relay Union. It is a regression problem, scored with
 - **v1** (trained on cleaned `train.csv`): Ridge had the best 5-fold CV MAE, 2.10 min.
 - **Drift:** `tiffins` moved the most (PSI 6.64): July–August batches are bigger than any in training.
 - **Worst-served group:** Old City (v1 MAE 26.6 on `later.csv`).
-- **v2** (train + first 70% of `later.csv`): MAE on the last 30% fell from 13.56 to 8.48 (−37.5%).
+- **v2** (train + first 70% of `later.csv`): two candidates, each its own MLflow run, picked on
+  5-fold CV over those rows only: Ridge 4.75, gradient boosting **3.18** → v2 is gradient boosting.
+  On the last 30% (never seen while choosing) MAE fell from 13.56 (v1) to 5.69 (−58.1%).
   The rule needs at least 12%, so **v2 was promoted** and is `@champion` (version 2).
 
 ## Run it

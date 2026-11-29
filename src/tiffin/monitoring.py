@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 from mlflow.tracking import MlflowClient
 from sklearn.metrics import mean_absolute_error
+from sklearn.model_selection import KFold, cross_val_score
 
 from tiffin.cleaning import load_clean_train
 from tiffin.config import file_sha256, load_params, path_of, update_findings
@@ -25,12 +26,35 @@ def psi(expected, actual, bins=10):
     return float(np.sum((a - e) * np.log(a / e)))
 
 
-def best_v1_setting(params, client):
-    """The settings of the run registered as version 1."""
-    name = params["mlflow"]["registered_model_name"]
-    run = client.get_run(client.get_model_version(name, "1").run_id)
-    wanted = run.data.tags["mlflow.runName"]
-    return next(s for s in params["training"]["settings"] if s["run_name"] == wanted)
+def v2_settings(params):
+    """The training.settings entries listed under monitoring.v2_candidates."""
+    by_name = {s["run_name"]: s for s in params["training"]["settings"]}
+    return [by_name[n] for n in params["monitoring"]["v2_candidates"]]
+
+
+def pick_v2(params, data, sha):
+    """Fit every v2 candidate on train + first 70% of later.csv, one MLflow run each.
+    The winner is chosen on cross-validation over those rows only, so the last 30%
+    stays unseen until the v1 vs v2 comparison."""
+    features, target = feature_columns(params), params["columns"]["target"]
+    folds = KFold(params["training"]["cv_folds"], shuffle=True,
+                  random_state=params["training"]["seed"])
+    best = None
+    for setting in v2_settings(params):
+        with mlflow.start_run(run_name=f"v2_candidate_{setting['run_name']}") as run:
+            pipe = make_pipeline(setting, params)
+            cv_mae = -cross_val_score(pipe, data[features], data[target], cv=folds,
+                                      scoring="neg_mean_absolute_error").mean()
+            pipe.fit(data[features], data[target])
+            mlflow.log_params({k: v for k, v in setting.items() if k != "run_name"})
+            mlflow.log_params({"data_sha256": sha, "model_version": "v2-candidate",
+                               "train_rows": len(data)})
+            mlflow.log_metric("cv_mae_v2", cv_mae)
+            mlflow.set_tag("stage", "v2-candidate")
+            print(f"v2 candidate {setting['run_name']:22s} cv_mae={cv_mae:.3f}")
+            if best is None or cv_mae < best[0]:
+                best = (cv_mae, run.info.run_id, setting, pipe)
+    return best
 
 
 def main():
@@ -55,22 +79,21 @@ def main():
     cut = int(len(later) * mon["first_part"])
     first, check = later.iloc[:cut], later.iloc[cut:]
     v2_data = pd.concat([train, first], ignore_index=True)
-    v2 = make_pipeline(best_v1_setting(params, client), params)
-    v2.fit(v2_data[features], v2_data[target])
+    sha = file_sha256(path_of(params, "train"))
+    _, v2_run_id, v2_setting, v2 = pick_v2(params, v2_data, sha)
 
     mae_v1 = mean_absolute_error(check[target], v1.predict(check[features]))
     mae_v2 = mean_absolute_error(check[target], v2.predict(check[features]))
     decision = "promote" if mae_v2 <= (1 - mon["min_mae_drop"]) * mae_v1 else "keep"
 
-    with mlflow.start_run(run_name="v2_retrain_train_plus_later70"):
-        mlflow.log_params({"data_sha256": file_sha256(path_of(params, "train")),
-                           "model_version": "v2", "train_rows": len(v2_data),
-                           "later_rows_used": cut, "decision": decision})
+    # The winning candidate's run becomes v2: it gets the comparison and is registered.
+    with mlflow.start_run(run_id=v2_run_id):
+        mlflow.set_tag("stage", "v2-retrain")
+        mlflow.log_params({"later_rows_used": cut, "decision": decision})
         mlflow.log_metrics({"mae_v1_check": mae_v1, "mae_v2_check": mae_v2,
                             **{f"psi_{c}": v for c, v in drift.items()},
                             **{f"mae_v1_later_{g.replace(' ', '_')}": v
                                for g, v in by_group.items()}})
-        mlflow.set_tag("stage", "v2-retrain")
         version = log_and_register(v2, params, v2_data[features].head(3))
 
     champion = version if decision == "promote" else "1"
@@ -79,6 +102,7 @@ def main():
 
     print("PSI:", drift, "-> most drifted:", most_drifted)
     print("v1 MAE by", group, by_group, "-> worst:", worst)
+    print(f"v2 = {v2_setting['run_name']} (run {v2_run_id})")
     print(f"check MAE v1={mae_v1:.3f} v2={mae_v2:.3f} drop={1 - mae_v2 / mae_v1:.1%} -> {decision}")
     print(f"@champion = version {champion}")
 
