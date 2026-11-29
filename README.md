@@ -52,6 +52,16 @@ batch of the Guwahati Dabba Relay Union. It is a regression problem, scored with
 
 ## Run it
 
+### Prerequisites
+
+- Python 3.12 (the API Docker image uses this version)
+- Git and DVC for retrieving the raw CSV files
+- Docker, for the containerized API
+- Kubernetes and `kubectl`, for deployment
+
+Create the virtual environment and install the pinned dependencies before running
+the pipeline:
+
 ```bash
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -67,6 +77,10 @@ pytest                                                 # tests
 mlflow ui --backend-store-uri sqlite:///mlflow.db      # look at the runs
 uvicorn app.main:app --port 8000                       # the API
 ```
+
+On Windows PowerShell, activate the environment with
+`.venv\Scripts\Activate.ps1` and set `PYTHONPATH` with
+`$env:PYTHONPATH = "src"`.
 
 ## Docker and Kubernetes
 
@@ -84,4 +98,15 @@ curl -X POST localhost:8000/predict -H "Content-Type: application/json" \
        "rider_age": 35, "temp_c": 30, "transport": "scooter", "route_zone": "Central"}'
 ```
 
-`tiffins` above 150 or `wait_at_station_min` below 0 get status 422.
+The response includes the estimated duration and the selected model alias:
+
+```json
+{
+  "delivery_min": 24.32,
+  "model_version": "champion"
+}
+```
+
+Use `GET /health` to confirm that the service and model file are available.
+Requests with missing or extra fields, unsupported transport/route values,
+`tiffins` above 150, or `wait_at_station_min` below 0 receive status 422.
