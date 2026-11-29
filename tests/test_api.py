@@ -1,10 +1,13 @@
 """API tests with TestClient. A tiny model is fitted here, so no CSV or model file is needed."""
+import io
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import app, log
 from tiffin.config import load_params
 from tiffin.model import feature_columns, make_pipeline
 
@@ -54,6 +57,23 @@ def test_client_rules_give_422(client, field, value):
 def test_edge_values_are_allowed(client):
     edge = {**GOOD, "tiffins": 150, "wait_at_station_min": 0}
     assert client.post("/predict", json=edge).status_code == 200
+
+
+def test_prediction_writes_one_json_log_line(client):
+    handler = log.handlers[0]
+    buffer = io.StringIO()
+    old_stream = handler.setStream(buffer)
+    try:
+        client.post("/predict", json=GOOD)
+    finally:
+        handler.setStream(old_stream)
+    lines = buffer.getvalue().strip().splitlines()
+    assert len(lines) == 1
+    entry = json.loads(lines[0])
+    assert entry["message"] == "prediction"
+    assert entry["route_zone"] == "Central"
+    assert entry["delivery_min"] > 0
+    assert "latency_ms" in entry
 
 
 def test_missing_or_extra_field_gives_422(client):
